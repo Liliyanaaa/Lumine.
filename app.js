@@ -95,7 +95,7 @@ function graphqlQuery() {
       pageInfo { currentPage hasNextPage total }
       media(type: $type, countryOfOrigin: $country, search: $search, sort: $sort, isAdult: false) {
         id title { romaji english native } coverImage { large } bannerImage description
-        averageScore episodes chapters status seasonYear genres format siteUrl
+        averageScore episodes chapters status seasonYear genres format siteUrl trailer { id site thumbnail }
       }
     }
   }`;
@@ -147,6 +147,7 @@ async function fetchManhwa() {
       title: { english: title, romaji: title },
       coverImage: { large: coverUrl },
       description: manga.attributes.description.en || Object.values(manga.attributes.description)[0] || '',
+      trailer: null,
       averageScore: null,
       chapters: manga.attributes.lastChapter ? Number(manga.attributes.lastChapter) : null,
       status: manga.attributes.status,
@@ -269,6 +270,28 @@ function openDetails(item) {
   document.querySelector('#detail-genres').innerHTML = (item.genres || []).map((genre) => `<span>${escapeHtml(genre)}</span>`).join('');
   const image = item.bannerImage || item.coverImage?.large;
   document.querySelector('#detail-art').style.backgroundImage = image ? `url("${image}")` : '';
+  const trailerSection = document.querySelector('#trailer-section');
+  const trailerPreview = document.querySelector('#trailer-play');
+  const trailerFrame = document.querySelector('#trailer-frame');
+  const trailerImage = document.querySelector('#trailer-thumbnail');
+  const trailerSearch = document.querySelector('#trailer-search');
+  const trailerUnavailable = document.querySelector('#trailer-unavailable');
+  trailerSection.hidden = false;
+  trailerPreview.hidden = true;
+  trailerFrame.hidden = true;
+  trailerFrame.src = 'about:blank';
+  trailerSearch.hidden = false;
+  trailerUnavailable.hidden = true;
+  trailerSearch.href = `https://www.youtube.com/results?search_query=${encodeURIComponent(`${currentTitle(item)} trailer`)}`;
+  const trailer = item.trailer;
+  if (trailer?.id && trailer.site?.toLowerCase() === 'youtube') {
+    trailerImage.src = trailer.thumbnail || image || '';
+    trailerPreview.hidden = false;
+    trailerSearch.textContent = 'Buka YouTube ↗';
+  } else {
+    trailerUnavailable.hidden = false;
+    trailerSearch.textContent = 'Cari video ↗';
+  }
   document.querySelector('#detail-link').href = item.siteUrl || 'https://anilist.co';
   updateSaveButton();
   elements.dialog.showModal();
@@ -381,8 +404,19 @@ elements.featureOpen.addEventListener('click', () => openDetails(state.featuredI
 document.querySelector('.search-shortcut').addEventListener('click', () => elements.search.focus());
 document.querySelector('.dialog-close').addEventListener('click', () => elements.dialog.close());
 document.querySelector('#detail-save').addEventListener('click', () => toggleSaved(state.activeItem));
+document.querySelector('#trailer-play').addEventListener('click', () => {
+  const trailer = state.activeItem?.trailer;
+  if (!trailer?.id || trailer.site?.toLowerCase() !== 'youtube') return;
+  const frame = document.querySelector('#trailer-frame');
+  frame.src = `https://www.youtube-nocookie.com/embed/${encodeURIComponent(trailer.id)}?autoplay=1&rel=0`;
+  frame.hidden = false;
+  document.querySelector('#trailer-play').hidden = true;
+});
 elements.dialog.addEventListener('click', (event) => {
   if (event.target === elements.dialog) elements.dialog.close();
+});
+elements.dialog.addEventListener('close', () => {
+  document.querySelector('#trailer-frame').src = 'about:blank';
 });
 document.addEventListener('keydown', (event) => {
   if (event.key === '/' && !['INPUT', 'TEXTAREA'].includes(document.activeElement.tagName)) {

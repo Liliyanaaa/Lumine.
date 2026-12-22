@@ -2,9 +2,11 @@
 <html lang="id">
   <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta name="theme-color" content="#111111">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="theme-color" content="#14121c">
     <meta name="description" content="Lumine — ruang untuk menemukan anime, manhwa, dan donghua berikutnya.">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <title>Lumine — Cerita yang tinggal lebih lama</title>
     <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect width='40' height='40' fill='%23111'/%3E%3Ctext x='8' y='30' fill='%23f2f0eb' font-family='Georgia' font-size='29'%3El%3C/text%3E%3C/svg%3E">
     <link rel="preconnect" href="https://graphql.anilist.co">
@@ -17,10 +19,17 @@
     <header class="topbar">
       <a class="wordmark" href="#" aria-label="Lumine, beranda">lumine<span>.</span></a>
       <nav class="main-nav" aria-label="Navigasi utama">
-        <a class="nav-link is-active" href="#discover" data-page="discover">Jelajahi</a>
-        <a class="nav-link" href="#saved" data-page="saved">Tersimpan <span class="saved-count">0</span></a>
+        <a class="nav-link is-active" href="#discover" data-page="discover">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z"></path></svg>
+          <span>Jelajahi</span>
+        </a>
+        <a class="nav-link" href="#saved" data-page="saved">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4.5A1.5 1.5 0 0 1 7.5 3h9A1.5 1.5 0 0 1 18 4.5V21l-6-4-6 4z"></path></svg>
+          <span>Tersimpan</span><span class="saved-count">0</span>
+        </a>
       </nav>
       <button class="search-shortcut" type="button" aria-label="Fokus ke pencarian">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8"></circle><path d="m16 16 4.5 4.5"></path></svg>
         <span class="search-shortcut-label">Cari judul</span><kbd>/</kbd>
       </button>
     </header>
@@ -130,6 +139,19 @@
         <p id="detail-kicker" class="eyebrow"></p>
         <h2 id="detail-title"></h2>
         <p id="detail-meta" class="detail-meta"></p>
+        <section id="trailer-section" class="trailer-section" hidden aria-label="Trailer">
+          <div class="trailer-heading">
+            <p class="eyebrow">TRAILER</p>
+            <a id="trailer-search" target="_blank" rel="noreferrer" hidden>Cari video <span aria-hidden="true">↗</span></a>
+          </div>
+          <button id="trailer-play" class="trailer-preview" type="button" hidden>
+            <img id="trailer-thumbnail" alt="">
+            <span class="play-button" aria-hidden="true">▶</span>
+            <span class="sr-only">Putar trailer</span>
+          </button>
+          <iframe id="trailer-frame" title="Trailer cerita" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowfullscreen hidden></iframe>
+          <p id="trailer-unavailable" class="trailer-unavailable" hidden>Trailer belum tersedia untuk judul ini.</p>
+        </section>
         <p id="detail-description" class="detail-description"></p>
         <div id="detail-genres" class="detail-genres"></div>
         <div class="detail-actions">
