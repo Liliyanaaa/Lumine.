@@ -1,2 +1,33 @@
-# Lumine.
-Website Informasi tentang Anime, manhwa, dan donghua.
+# Lumine
+
+Katalog editorial untuk menemukan anime, manhwa, dan donghua. Antarmukanya
+responsif, bertema hitam-putih, dan memakai daftar editorial tanpa kartu.
+
+## Menjalankan
+
+Buka `index.html` melalui server statis lokal, misalnya:
+
+```sh
+python3 -m http.server 8000
+```
+
+Kemudian kunjungi `http://localhost:8000`.
+
+## Fitur
+
+- Jelajahi anime Jepang, donghua Tiongkok, dan manhwa Korea.
+- Cari judul, filter genre, urutkan katalog, dan pindah halaman.
+- Simpan cerita ke daftar lokal browser dan lihat detail serta sumber aslinya.
+- Pintasan `/` untuk fokus ke pencarian.
+
+## Sumber API
+
+- Anime dan donghua memakai AniList GraphQL API. Referensi dokumentasi:
+  [AniList/ApiV2-GraphQL-Docs](https://github.com/AniList/ApiV2-GraphQL-Docs);
+  contoh klien GraphQL di GitHub:
+  [demdex/nuvio-anime](https://github.com/demdex/nuvio-anime).
+- Manhwa memakai MangaDex API. Contoh integrasi API di GitHub:
+  [prince-ao/consumet.ts](https://github.com/prince-ao/consumet.ts).
+
+Konten, metadata, dan gambar disediakan oleh layanan API tersebut dan tetap
+tunduk pada ketersediaan serta ketentuan masing-masing layanan.

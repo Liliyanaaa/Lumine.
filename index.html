@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#111111">
+    <meta name="description" content="Lumine — ruang untuk menemukan anime, manhwa, dan donghua berikutnya.">
+    <title>Lumine — Cerita yang tinggal lebih lama</title>
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect width='40' height='40' fill='%23111'/%3E%3Ctext x='8' y='30' fill='%23f2f0eb' font-family='Georgia' font-size='29'%3El%3C/text%3E%3C/svg%3E">
+    <link rel="preconnect" href="https://graphql.anilist.co">
+    <link rel="preconnect" href="https://api.mangadex.org">
+    <link rel="preconnect" href="https://s4.anilist.co">
+    <link rel="stylesheet" href="styles.css">
+    <script src="app.js" defer></script>
+  </head>
+  <body>
+    <header class="topbar">
+      <a class="wordmark" href="#" aria-label="Lumine, beranda">lumine<span>.</span></a>
+      <nav class="main-nav" aria-label="Navigasi utama">
+        <a class="nav-link is-active" href="#discover" data-page="discover">Jelajahi</a>
+        <a class="nav-link" href="#saved" data-page="saved">Tersimpan <span class="saved-count">0</span></a>
+      </nav>
+      <button class="search-shortcut" type="button" aria-label="Fokus ke pencarian">
+        <span class="search-shortcut-label">Cari judul</span><kbd>/</kbd>
+      </button>
+    </header>
+
+    <main id="discover">
+      <section class="intro" aria-labelledby="intro-title">
+        <div class="intro-copy">
+          <p class="eyebrow"><span class="eyebrow-dot"></span> RUANG CERITA ASIA · 01—26</p>
+          <h1 id="intro-title">Cerita yang<br><em>tinggal lebih lama.</em></h1>
+          <p class="intro-note">Temukan dunia baru. Simpan yang berkesan.<br>Semua cerita favoritmu, dalam satu ruang.</p>
+        </div>
+        <div class="intro-index" aria-hidden="true">
+          <span>ANIME</span><span>MANHWA</span><span>DONGHUA</span>
+          <span class="index-rule"></span>
+          <span class="index-caption">Sebuah katalog<br>untuk rasa ingin tahu.</span>
+        </div>
+      </section>
+
+      <section class="feature" aria-label="Pilihan Lumine">
+        <div class="feature-art" id="feature-art">
+          <div class="feature-shade"></div>
+          <div class="feature-content">
+            <p class="eyebrow feature-eyebrow"><span class="eyebrow-dot"></span> PILIHAN HARI INI</p>
+            <p class="feature-kicker" id="feature-kicker">MENJELAJAHI KATALOG</p>
+            <h2 id="feature-title">Menunggu<br>cerita dimulai.</h2>
+            <p class="feature-meta" id="feature-meta">Sedang memuat pilihan untukmu</p>
+            <button class="text-button feature-open" id="feature-open" type="button" disabled>
+              <span>Lihat cerita</span><span aria-hidden="true">↗</span>
+            </button>
+          </div>
+          <span class="feature-number" aria-hidden="true">L—01</span>
+        </div>
+      </section>
+
+      <section class="catalog" aria-labelledby="catalog-title">
+        <div class="catalog-heading">
+          <div>
+            <p class="eyebrow">JELAJAHI KOLEKSI</p>
+            <h2 id="catalog-title">Pilih duniamu<span>.</span></h2>
+          </div>
+          <p class="catalog-description">Kisah dari berbagai penjuru Asia,<br>dikurasi untuk kamu temukan.</p>
+        </div>
+
+        <div class="catalog-controls">
+          <div class="format-tabs" role="tablist" aria-label="Jenis cerita">
+            <button class="format-tab is-active" type="button" role="tab" aria-selected="true" data-format="anime">Anime</button>
+            <button class="format-tab" type="button" role="tab" aria-selected="false" data-format="manhwa">Manhwa</button>
+            <button class="format-tab" type="button" role="tab" aria-selected="false" data-format="donghua">Donghua</button>
+          </div>
+          <label class="search-field">
+            <span class="sr-only">Cari judul</span>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8"></circle><path d="m16 16 4.5 4.5"></path></svg>
+            <input id="search-input" type="search" placeholder="Cari judul..." autocomplete="off">
+            <button id="clear-search" class="clear-search" type="button" aria-label="Hapus pencarian" hidden>×</button>
+          </label>
+        </div>
+
+        <div class="filter-line">
+          <div class="genre-filters" id="genre-filters" aria-label="Filter genre">
+            <button class="genre-chip is-active" type="button" data-genre="all">Semua</button>
+          </div>
+          <label class="sort-control">
+            <span>URUTKAN</span>
+            <select id="sort-select" aria-label="Urutkan cerita">
+              <option value="TRENDING_DESC">Sedang ramai</option>
+              <option value="POPULARITY_DESC">Terpopuler</option>
+              <option value="SCORE_DESC">Rating tertinggi</option>
+              <option value="START_DATE_DESC">Terbaru</option>
+            </select>
+          </label>
+        </div>
+
+        <div class="results-summary">
+          <span id="results-label">CERITA PILIHAN</span>
+          <span id="results-count"></span>
+        </div>
+        <div id="results" class="result-list" aria-live="polite" aria-busy="true"></div>
+        <div id="empty-state" class="empty-state" hidden>
+          <p class="empty-mark">∅</p>
+          <h3>Belum ada cerita di sini.</h3>
+          <p>Coba ubah pencarian atau pilih genre lain.</p>
+        </div>
+        <div id="error-state" class="error-state" hidden>
+          <p>Katalog belum bisa dimuat.</p>
+          <button id="retry-button" class="text-button" type="button">Coba lagi <span aria-hidden="true">↻</span></button>
+        </div>
+        <div class="pagination">
+          <span id="page-label">HALAMAN 01</span>
+          <div>
+            <button id="prev-page" class="page-button" type="button" aria-label="Halaman sebelumnya" disabled>←</button>
+            <button id="next-page" class="page-button" type="button" aria-label="Halaman berikutnya">→</button>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="footer">
+      <a class="wordmark footer-mark" href="#">lumine<span>.</span></a>
+      <p>Temukan cerita yang terasa seperti rumah.</p>
+      <span>DIBUAT UNTUK PARA PENCERITA · 2026</span>
+    </footer>
+
+    <dialog id="detail-dialog" class="detail-dialog" aria-labelledby="detail-title">
+      <button class="dialog-close" type="button" aria-label="Tutup">×</button>
+      <div id="detail-art" class="detail-art"></div>
+      <div class="detail-body">
+        <p id="detail-kicker" class="eyebrow"></p>
+        <h2 id="detail-title"></h2>
+        <p id="detail-meta" class="detail-meta"></p>
+        <p id="detail-description" class="detail-description"></p>
+        <div id="detail-genres" class="detail-genres"></div>
+        <div class="detail-actions">
+          <button id="detail-save" class="text-button" type="button"></button>
+          <a id="detail-link" class="text-button" target="_blank" rel="noreferrer">Buka sumber <span aria-hidden="true">↗</span></a>
+        </div>
+      </div>
+    </dialog>
+  </body>
+</html>
