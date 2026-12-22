@@ -1,6 +1,9 @@
 const ANILIST_URL = 'https://graphql.anilist.co';
 const MANGADEX_URL = 'https://api.mangadex.org';
-const OTAKUDESU_URL = 'https://nya-otakudesu.vercel.app';
+const OTAKUDESU_URLS = [
+  'https://otakudesu-anime-api.vercel.app',
+  'https://nya-otakudesu.vercel.app',
+];
 const PAGE_SIZE = 20;
 
 const state = {
@@ -143,12 +146,7 @@ async function fetchOtakudesu() {
   const path = state.search
     ? `/api/v1/search/${encodeURIComponent(state.search)}`
     : `/api/v1/${state.animeStatus}/${state.page}`;
-  const response = await fetch(`${OTAKUDESU_URL}${path}`, {
-    headers: { Accept: 'application/json' },
-  });
-  if (!response.ok) throw new Error(`Otakudesu API returned ${response.status}`);
-  const payload = await response.json();
-  if (payload.status === false) throw new Error(payload.message || 'Otakudesu API request failed');
+  const payload = await fetchOtakudesuApi(path);
   const entries = state.search ? payload.search : payload[state.animeStatus];
   if (!Array.isArray(entries)) throw new Error('Otakudesu API returned an unexpected catalog response');
   const items = entries.map((entry) => {
@@ -158,6 +156,24 @@ async function fetchOtakudesu() {
     return animeFromOtakudesu(entry, status);
   });
   return { items, hasNext: !state.search && items.length > 0, total: items.length };
+}
+
+async function fetchOtakudesuApi(path) {
+  let lastError;
+  for (const baseUrl of OTAKUDESU_URLS) {
+    try {
+      const response = await fetch(`${baseUrl}${path}`, {
+        headers: { Accept: 'application/json' },
+      });
+      if (!response.ok) throw new Error(`Otakudesu API returned ${response.status}`);
+      const payload = await response.json();
+      if (payload.status === false) throw new Error(payload.message || 'Otakudesu API request failed');
+      return payload;
+    } catch (error) {
+      lastError = error;
+    }
+  }
+  throw new Error('Semua host katalog anime sedang tidak tersedia.', { cause: lastError });
 }
 
 async function fetchAnilist() {
@@ -396,12 +412,7 @@ async function openDetails(item) {
   elements.dialog.showModal();
   if (item.source === 'otakudesu') {
     try {
-      const response = await fetch(`${OTAKUDESU_URL}/api/v1/detail/${encodeURIComponent(item.endpoint)}`, {
-        headers: { Accept: 'application/json' },
-      });
-      if (!response.ok) throw new Error(`Otakudesu detail API returned ${response.status}`);
-      const payload = await response.json();
-      if (payload.status === false) throw new Error(payload.message || 'Otakudesu detail request failed');
+      const payload = await fetchOtakudesuApi(`/api/v1/detail/${encodeURIComponent(item.endpoint)}`);
       if (detailRequestId !== state.detailRequestId || state.activeItem?.id !== item.id) return;
       const detail = payload.anime_detail || {};
       const synopsis = Array.isArray(detail.sinopsis) ? detail.sinopsis.join('\n\n') : '';
