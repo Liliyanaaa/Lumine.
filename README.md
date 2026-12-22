@@ -2,7 +2,8 @@
 
 Katalog editorial untuk menemukan anime, manhwa, dan donghua. Antarmukanya
 responsif dengan navigasi mobile bergaya aplikasi, palet warna violet, dan
-daftar editorial tanpa kartu.
+daftar editorial tanpa kartu. Teks memakai warna netral, dengan navbar dan
+tombol bergaya glassmorphism.
 
 ## Menjalankan
 
