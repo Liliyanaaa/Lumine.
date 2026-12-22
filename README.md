@@ -24,16 +24,21 @@ Kemudian kunjungi `http://localhost:8000`.
 - Putar trailer YouTube yang tersedia; untuk judul tanpa trailer, cari video terkait.
 - Pintasan `/` untuk fokus ke pencarian.
 
-Lumine tidak meng-host episode. Pemutaran episode, skip intro, dan lanjut episode
-otomatis memerlukan API/player resmi dari layanan streaming berlisensi; metadata
-AniList hanya menyediakan tautan resmi jika tersedia.
+Lumine tidak meng-host atau memutar episode. API OtakuDesu digunakan untuk
+metadata katalog dan daftar judul episode saja. Pemutaran episode, skip intro,
+dan lanjut episode otomatis memerlukan API/player resmi dari layanan streaming
+berlisensi; metadata AniList menyediakan tautan resmi jika tersedia.
 
 ## Sumber API
 
-- Anime dan donghua memakai AniList GraphQL API. Referensi dokumentasi:
+- Donghua memakai AniList GraphQL API. Referensi dokumentasi:
   [AniList/ApiV2-GraphQL-Docs](https://github.com/AniList/ApiV2-GraphQL-Docs);
   contoh klien GraphQL di GitHub:
   [demdex/nuvio-anime](https://github.com/demdex/nuvio-anime).
+- Anime menggunakan katalog, pencarian, detail, dan daftar judul episode dari endpoint metadata
+  OtakuDesu yang didokumentasikan di
+  [zakirkun/api-otakudesu](https://github.com/zakirkun/api-otakudesu).
+  Lumine tidak meminta endpoint episode, streaming, batch, atau URL pemutar dari API ini.
 - Manhwa memakai MangaDex API. Contoh integrasi API di GitHub:
   [prince-ao/consumet.ts](https://github.com/prince-ao/consumet.ts).
 

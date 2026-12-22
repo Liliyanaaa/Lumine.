@@ -1,9 +1,11 @@
 const ANILIST_URL = 'https://graphql.anilist.co';
 const MANGADEX_URL = 'https://api.mangadex.org';
+const OTAKUDESU_URL = 'https://nya-otakudesu.vercel.app';
 const PAGE_SIZE = 20;
 
 const state = {
   format: 'anime',
+  animeStatus: 'ongoing',
   navigationPage: 'discover',
   page: 1,
   search: '',
@@ -17,6 +19,7 @@ const state = {
   requestId: 0,
   total: 0,
   hasNext: false,
+  detailRequestId: 0,
 };
 
 const elements = {
@@ -29,6 +32,9 @@ const elements = {
   clearSearch: document.querySelector('#clear-search'),
   genres: document.querySelector('#genre-filters'),
   sort: document.querySelector('#sort-select'),
+  sortControl: document.querySelector('#sort-select').closest('.sort-control'),
+  animeStatus: document.querySelector('#anime-status'),
+  animeStatusControl: document.querySelector('#anime-status-control'),
   previous: document.querySelector('#prev-page'),
   next: document.querySelector('#next-page'),
   pageLabel: document.querySelector('#page-label'),
@@ -101,6 +107,57 @@ function graphqlQuery() {
       }
     }
   }`;
+}
+
+function animeFromOtakudesu(entry, status) {
+  const endpoint = String(entry.endpoint || '');
+  const title = entry.title?.trim() || 'Tanpa judul';
+  const genres = Array.isArray(entry.genres)
+    ? entry.genres.map((genre) => typeof genre === 'string' ? genre.trim() : '').filter(Boolean)
+    : [];
+  const episodes = Number.parseInt(entry.total_episode || entry.episode, 10);
+  return {
+    id: `otakudesu:${endpoint}`,
+    endpoint,
+    source: 'otakudesu',
+    title: { english: title },
+    coverImage: { large: entry.thumb || '' },
+    bannerImage: entry.thumb || '',
+    description: entry.sinopsis || '',
+    averageScore: null,
+    episodes: Number.isFinite(episodes) ? episodes : null,
+    status: status === 'ongoing' ? 'RELEASING' : 'FINISHED',
+    seasonYear: null,
+    genres,
+    format: 'ANIME',
+    siteUrl: '',
+    externalLinks: [],
+    trailer: null,
+    updatedOn: entry.updated_on || '',
+    updatedDay: entry.updated_day || '',
+    rating: entry.rating || entry.score || '',
+  };
+}
+
+async function fetchOtakudesu() {
+  const path = state.search
+    ? `/api/v1/search/${encodeURIComponent(state.search)}`
+    : `/api/v1/${state.animeStatus}/${state.page}`;
+  const response = await fetch(`${OTAKUDESU_URL}${path}`, {
+    headers: { Accept: 'application/json' },
+  });
+  if (!response.ok) throw new Error(`Otakudesu API returned ${response.status}`);
+  const payload = await response.json();
+  if (payload.status === false) throw new Error(payload.message || 'Otakudesu API request failed');
+  const entries = state.search ? payload.search : payload[state.animeStatus];
+  if (!Array.isArray(entries)) throw new Error('Otakudesu API returned an unexpected catalog response');
+  const items = entries.map((entry) => {
+    const status = state.search
+      ? String(entry.status || '').toLowerCase().includes('ongoing') ? 'ongoing' : 'completed'
+      : state.animeStatus;
+    return animeFromOtakudesu(entry, status);
+  });
+  return { items, hasNext: !state.search && items.length > 0, total: items.length };
 }
 
 async function fetchAnilist() {
@@ -178,7 +235,10 @@ async function loadResults() {
   elements.empty.hidden = true;
   elements.results.hidden = false;
   try {
-    const result = state.format === 'manhwa' ? await fetchManhwa() : await fetchAnilist();
+    const usesOtakudesu = state.format === 'anime';
+    const result = usesOtakudesu
+      ? await fetchOtakudesu()
+      : state.format === 'manhwa' ? await fetchManhwa() : await fetchAnilist();
     if (requestId !== state.requestId) return;
     state.items = result.items;
     state.total = result.total;
@@ -188,6 +248,8 @@ async function loadResults() {
       const cached = state.saved.filter((item) => !fetchedIds.has(item.id));
       state.items = [...result.items, ...cached];
     }
+    elements.animeStatusControl.hidden = !usesOtakudesu || Boolean(state.search) || state.navigationPage === 'watch-donghua';
+    elements.sortControl.hidden = usesOtakudesu;
     renderGenres();
     renderResults(result);
     if (!state.savedOnly && state.page === 1 && !state.search && result.items[0]) {
@@ -200,6 +262,8 @@ async function loadResults() {
     elements.results.hidden = true;
     elements.error.hidden = false;
     elements.resultsCount.textContent = '';
+    elements.animeStatusControl.hidden = true;
+    elements.sortControl.hidden = false;
     console.error('Unable to load catalog:', error);
   }
 }
@@ -226,7 +290,9 @@ function renderResults(result) {
   const pageLabels = { 'watch-anime': 'PILIHAN ANIME', 'watch-donghua': 'PILIHAN DONGHUA' };
   elements.resultsLabel.textContent = state.savedOnly ? 'CERITA TERSIMPAN'
     : state.search ? 'HASIL PENCARIAN' : pageLabels[state.navigationPage] || 'CERITA PILIHAN';
-  elements.resultsCount.textContent = state.savedOnly ? `${filtered.length} TERSIMPAN` : `${result.total.toLocaleString('id-ID')} JUDUL`;
+  elements.resultsCount.textContent = state.savedOnly ? `${filtered.length} TERSIMPAN`
+    : state.format === 'anime' ? `${result.total} JUDUL DI HALAMAN INI`
+      : `${result.total.toLocaleString('id-ID')} JUDUL`;
   elements.pageLabel.textContent = `HALAMAN ${String(state.page).padStart(2, '0')}`;
   elements.previous.disabled = state.page <= 1;
   elements.next.disabled = state.savedOnly || !result.hasNext;
@@ -234,13 +300,15 @@ function renderResults(result) {
   elements.results.hidden = filtered.length === 0;
   elements.results.innerHTML = filtered.map((item, index) => {
     const title = currentTitle(item);
-    const subtitle = item.title?.native && item.title.native !== title ? item.title.native : item.genres?.slice(0, 3).join(' · ');
+    const subtitle = item.updatedDay || item.updatedOn
+      ? [item.updatedDay, item.updatedOn].filter(Boolean).join(' · ')
+      : item.title?.native && item.title.native !== title ? item.title.native : item.genres?.slice(0, 3).join(' · ');
     const score = item.averageScore ? `<span class="row-score"><strong>${(item.averageScore / 10).toFixed(1)}</strong> / 10</span>` : '<span class="row-score">—</span>';
     return `<article class="result-row">
       <span class="row-number">${String((state.page - 1) * PAGE_SIZE + index + 1).padStart(2, '0')}</span>
       <img class="row-cover" src="${escapeHtml(item.coverImage?.large || '')}" alt="" loading="lazy" onerror="this.style.visibility='hidden'">
       <div class="row-main"><button class="row-title" type="button" data-open="${escapeHtml(item.id)}">${escapeHtml(title)}</button><span class="row-subtitle">${escapeHtml(subtitle || 'Cerita pilihan Lumine')}</span></div>
-      <span class="row-format">${escapeHtml(typeLabel(item))}</span>${score}
+      <span class="row-format">${escapeHtml(item.updatedDay || typeLabel(item))}</span>${score}
       <span class="row-actions"><button class="save-button ${isSaved(item) ? 'is-saved' : ''}" type="button" data-save="${escapeHtml(item.id)}" aria-label="${isSaved(item) ? 'Hapus dari tersimpan' : 'Simpan cerita'}" aria-pressed="${isSaved(item)}">${isSaved(item) ? '★' : '☆'}</button><button class="row-open" type="button" data-open="${escapeHtml(item.id)}" aria-label="Lihat ${escapeHtml(title)}">↗</button></span>
     </article>`;
   }).join('');
@@ -265,9 +333,10 @@ function findItem(id) {
     || state.saved.find((item) => String(item.id) === String(id));
 }
 
-function openDetails(item) {
+async function openDetails(item) {
   if (!item) return;
   state.activeItem = item;
+  const detailRequestId = ++state.detailRequestId;
   document.querySelector('#detail-title').textContent = currentTitle(item);
   document.querySelector('#detail-kicker').textContent = `${typeLabel(item)} · ${item.status?.replaceAll('_', ' ') || 'INFORMASI CERITA'}`;
   document.querySelector('#detail-meta').textContent = `${itemMeta(item)}${item.averageScore ? ` · Rating ${(item.averageScore / 10).toFixed(1)}/10` : ''}`;
@@ -297,7 +366,9 @@ function openDetails(item) {
     trailerUnavailable.hidden = false;
     trailerSearch.textContent = 'Cari video ↗';
   }
-  document.querySelector('#detail-link').href = item.siteUrl || 'https://anilist.co';
+  const sourceLink = document.querySelector('#detail-link');
+  sourceLink.hidden = !item.siteUrl;
+  if (item.siteUrl) sourceLink.href = item.siteUrl;
   const streamingLinks = (item.externalLinks || []).filter((link) => {
     try {
       return link.type === 'STREAMING' && new URL(link.url).protocol === 'https:';
@@ -309,8 +380,49 @@ function openDetails(item) {
   document.querySelector('#streaming-links').innerHTML = streamingLinks.map((link) =>
     `<a class="stream-link" href="${escapeHtml(link.url)}" target="_blank" rel="noreferrer">${escapeHtml(link.site)}</a>`
   ).join('');
+  const episodesSection = document.querySelector('#anime-episodes-section');
+  const episodesElement = document.querySelector('#anime-episodes');
+  const metadataSection = document.querySelector('#anime-metadata-section');
+  const metadataElement = document.querySelector('#anime-metadata');
+  episodesSection.hidden = item.source !== 'otakudesu';
+  metadataSection.hidden = item.source !== 'otakudesu';
+  episodesElement.innerHTML = item.source === 'otakudesu'
+    ? '<p class="episode-loading">Memuat judul episode...</p>'
+    : '';
+  metadataElement.innerHTML = item.source === 'otakudesu'
+    ? '<p class="episode-loading">Memuat informasi anime...</p>'
+    : '';
   updateSaveButton();
   elements.dialog.showModal();
+  if (item.source === 'otakudesu') {
+    try {
+      const response = await fetch(`${OTAKUDESU_URL}/api/v1/detail/${encodeURIComponent(item.endpoint)}`, {
+        headers: { Accept: 'application/json' },
+      });
+      if (!response.ok) throw new Error(`Otakudesu detail API returned ${response.status}`);
+      const payload = await response.json();
+      if (payload.status === false) throw new Error(payload.message || 'Otakudesu detail request failed');
+      if (detailRequestId !== state.detailRequestId || state.activeItem?.id !== item.id) return;
+      const detail = payload.anime_detail || {};
+      const synopsis = Array.isArray(detail.sinopsis) ? detail.sinopsis.join('\n\n') : '';
+      if (synopsis) document.querySelector('#detail-description').textContent = plainText(synopsis);
+      if (detail.thumb) document.querySelector('#detail-art').style.backgroundImage = `url("${detail.thumb}")`;
+      const metadata = Array.isArray(detail.detail) ? detail.detail : [];
+      metadataElement.innerHTML = metadata.map((value) => {
+        const [label, ...rest] = String(value).split(':');
+        return `<div class="anime-info-row"><span>${escapeHtml(rest.length ? label.trim() : 'Info')}</span><span>${escapeHtml(rest.length ? rest.join(':').trim() : value)}</span></div>`;
+      }).join('');
+      const episodeList = Array.isArray(payload.episode_list) ? payload.episode_list : [];
+      episodesElement.innerHTML = episodeList.length
+        ? episodeList.map((episode, index) => `<div class="episode-row"><span>${String(index + 1).padStart(2, '0')}</span><span>${escapeHtml(episode.episode_title || 'Judul episode tidak tersedia')}</span><time>${escapeHtml(episode.episode_date || '')}</time></div>`).join('')
+        : '<p class="episode-loading">Daftar judul episode tidak tersedia.</p>';
+    } catch (error) {
+      if (detailRequestId !== state.detailRequestId) return;
+      episodesElement.textContent = 'Daftar episode sedang tidak tersedia.';
+      metadataElement.textContent = 'Informasi anime sedang tidak tersedia.';
+      console.error('Unable to load anime metadata:', error);
+    }
+  }
 }
 
 function updateSaveButton() {
@@ -343,6 +455,9 @@ function selectFormat(format) {
   });
   const scoreOption = elements.sort.querySelector('option[value="SCORE_DESC"]');
   scoreOption.disabled = format === 'manhwa';
+  elements.animeStatusControl.hidden = format !== 'anime' || Boolean(state.search);
+  elements.sortControl.hidden = format === 'anime';
+  document.querySelector('#catalog-title').firstChild.textContent = 'Pilih duniamu';
   if (format === 'manhwa' && state.sort === 'SCORE_DESC') {
     state.sort = 'TRENDING_DESC';
     elements.sort.value = state.sort;
@@ -381,6 +496,13 @@ elements.sort.addEventListener('change', () => {
   loadResults();
 });
 
+elements.animeStatus.addEventListener('change', () => {
+  state.animeStatus = elements.animeStatus.value;
+  state.page = 1;
+  state.genre = 'all';
+  loadResults();
+});
+
 document.querySelectorAll('.format-tab').forEach((tab) => {
   tab.addEventListener('click', () => selectFormat(tab.dataset.format));
 });
@@ -394,13 +516,14 @@ document.querySelectorAll('.nav-link').forEach((link) => {
     state.navigationPage = page;
     if (page === 'watch-anime') state.format = 'anime';
     if (page === 'watch-donghua') state.format = 'donghua';
+    if (page === 'discover') state.format = 'anime';
     state.page = 1;
     state.genre = 'all';
     const catalogTitle = document.querySelector('#catalog-title');
-    const title = page === 'watch-anime' ? 'Nonton Anime'
-      : page === 'watch-donghua' ? 'Nonton Donghua'
-        : page === 'saved' ? 'Tersimpan' : 'Pilih duniamu';
-    catalogTitle.firstChild.textContent = title;
+    const catalogHeading = page === 'watch-anime' ? 'Jelajahi Anime'
+    : page === 'watch-donghua' ? 'Jelajahi Donghua'
+      : page === 'saved' ? 'Tersimpan' : 'Pilih duniamu';
+    catalogTitle.firstChild.textContent = catalogHeading;
     document.querySelectorAll('.format-tab').forEach((tab) => {
       const active = tab.dataset.format === state.format && !savedOnly;
       tab.classList.toggle('is-active', active);
@@ -408,8 +531,11 @@ document.querySelectorAll('.nav-link').forEach((link) => {
     });
     const scoreOption = elements.sort.querySelector('option[value="SCORE_DESC"]');
     scoreOption.disabled = state.format === 'manhwa';
+    if (state.format === 'anime' && !state.search) elements.animeStatus.value = state.animeStatus;
     document.querySelectorAll('.nav-link').forEach((navLink) => navLink.classList.toggle('is-active', navLink === link));
     if (savedOnly) {
+      elements.animeStatusControl.hidden = true;
+      elements.sortControl.hidden = false;
       state.items = savedItems();
       renderGenres();
       renderResults({ total: state.saved.length, hasNext: false });

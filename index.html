@@ -12,8 +12,8 @@
     <link rel="preconnect" href="https://graphql.anilist.co">
     <link rel="preconnect" href="https://api.mangadex.org">
     <link rel="preconnect" href="https://s4.anilist.co">
-    <link rel="stylesheet" href="styles.css?v=20261222-03">
-    <script src="app.js?v=20261222-03" defer></script>
+    <link rel="stylesheet" href="styles.css?v=20261222-04">
+    <script src="app.js?v=20261222-04" defer></script>
   </head>
   <body>
     <header class="topbar">
@@ -108,6 +108,13 @@
               <option value="START_DATE_DESC">Terbaru</option>
             </select>
           </label>
+          <label id="anime-status-control" class="sort-control" hidden>
+            <span>STATUS</span>
+            <select id="anime-status" aria-label="Status anime">
+              <option value="ongoing">Sedang tayang</option>
+              <option value="completed">Selesai</option>
+            </select>
+          </label>
         </div>
 
         <div class="results-summary">
@@ -163,6 +170,14 @@
         <section id="streaming-section" class="streaming-section" hidden aria-label="Platform resmi">
           <p class="eyebrow">TAUTAN LAYANAN RESMI</p>
           <div id="streaming-links" class="streaming-links"></div>
+        </section>
+        <section id="anime-episodes-section" class="anime-episodes-section" hidden aria-label="Daftar episode">
+          <p class="eyebrow">DAFTAR EPISODE</p>
+          <div id="anime-episodes" class="anime-episodes"></div>
+        </section>
+        <section id="anime-metadata-section" class="anime-metadata-section" hidden aria-label="Informasi anime">
+          <p class="eyebrow">INFORMASI ANIME</p>
+          <div id="anime-metadata" class="anime-metadata"></div>
         </section>
         <p id="detail-description" class="detail-description"></p>
         <div id="detail-genres" class="detail-genres"></div>
