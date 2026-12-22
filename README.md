@@ -18,10 +18,15 @@ Kemudian kunjungi `http://localhost:8000`.
 ## Fitur
 
 - Jelajahi anime Jepang, donghua Tiongkok, dan manhwa Korea.
+- Buka katalog Anime/Donghua dari navbar dan lihat tautan layanan resmi pada detail judul jika tersedia.
 - Cari judul, filter genre, urutkan katalog, dan pindah halaman.
 - Simpan cerita ke daftar lokal browser dan lihat detail serta sumber aslinya.
 - Putar trailer YouTube yang tersedia; untuk judul tanpa trailer, cari video terkait.
 - Pintasan `/` untuk fokus ke pencarian.
+
+Lumine tidak meng-host episode. Pemutaran episode, skip intro, dan lanjut episode
+otomatis memerlukan API/player resmi dari layanan streaming berlisensi; metadata
+AniList hanya menyediakan tautan resmi jika tersedia.
 
 ## Sumber API
 

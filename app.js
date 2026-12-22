@@ -4,6 +4,7 @@ const PAGE_SIZE = 20;
 
 const state = {
   format: 'anime',
+  navigationPage: 'discover',
   page: 1,
   search: '',
   genre: 'all',
@@ -96,6 +97,7 @@ function graphqlQuery() {
       media(type: $type, countryOfOrigin: $country, search: $search, sort: $sort, isAdult: false) {
         id title { romaji english native } coverImage { large } bannerImage description
         averageScore episodes chapters status seasonYear genres format siteUrl trailer { id site thumbnail }
+        externalLinks { site url type }
       }
     }
   }`;
@@ -148,6 +150,7 @@ async function fetchManhwa() {
       coverImage: { large: coverUrl },
       description: manga.attributes.description.en || Object.values(manga.attributes.description)[0] || '',
       trailer: null,
+      externalLinks: [],
       averageScore: null,
       chapters: manga.attributes.lastChapter ? Number(manga.attributes.lastChapter) : null,
       status: manga.attributes.status,
@@ -220,7 +223,9 @@ function renderResults(result) {
     return state.genre === 'all' || (item.genres || []).includes(state.genre);
   });
   elements.results.setAttribute('aria-busy', 'false');
-  elements.resultsLabel.textContent = state.savedOnly ? 'CERITA TERSIMPAN' : state.search ? 'HASIL PENCARIAN' : 'CERITA PILIHAN';
+  const pageLabels = { 'watch-anime': 'PILIHAN ANIME', 'watch-donghua': 'PILIHAN DONGHUA' };
+  elements.resultsLabel.textContent = state.savedOnly ? 'CERITA TERSIMPAN'
+    : state.search ? 'HASIL PENCARIAN' : pageLabels[state.navigationPage] || 'CERITA PILIHAN';
   elements.resultsCount.textContent = state.savedOnly ? `${filtered.length} TERSIMPAN` : `${result.total.toLocaleString('id-ID')} JUDUL`;
   elements.pageLabel.textContent = `HALAMAN ${String(state.page).padStart(2, '0')}`;
   elements.previous.disabled = state.page <= 1;
@@ -293,6 +298,17 @@ function openDetails(item) {
     trailerSearch.textContent = 'Cari video ↗';
   }
   document.querySelector('#detail-link').href = item.siteUrl || 'https://anilist.co';
+  const streamingLinks = (item.externalLinks || []).filter((link) => {
+    try {
+      return link.type === 'STREAMING' && new URL(link.url).protocol === 'https:';
+    } catch {
+      return false;
+    }
+  });
+  document.querySelector('#streaming-section').hidden = streamingLinks.length === 0;
+  document.querySelector('#streaming-links').innerHTML = streamingLinks.map((link) =>
+    `<a class="stream-link" href="${escapeHtml(link.url)}" target="_blank" rel="noreferrer">${escapeHtml(link.site)}</a>`
+  ).join('');
   updateSaveButton();
   elements.dialog.showModal();
 }
@@ -316,6 +332,7 @@ function toggleSaved(item) {
 
 function selectFormat(format) {
   state.format = format;
+  state.navigationPage = 'discover';
   state.page = 1;
   state.genre = 'all';
   state.savedOnly = false;
@@ -371,10 +388,26 @@ document.querySelectorAll('.format-tab').forEach((tab) => {
 document.querySelectorAll('.nav-link').forEach((link) => {
   link.addEventListener('click', (event) => {
     event.preventDefault();
-    const savedOnly = link.dataset.page === 'saved';
+    const page = link.dataset.page;
+    const savedOnly = page === 'saved';
     state.savedOnly = savedOnly;
+    state.navigationPage = page;
+    if (page === 'watch-anime') state.format = 'anime';
+    if (page === 'watch-donghua') state.format = 'donghua';
     state.page = 1;
     state.genre = 'all';
+    const catalogTitle = document.querySelector('#catalog-title');
+    const title = page === 'watch-anime' ? 'Nonton Anime'
+      : page === 'watch-donghua' ? 'Nonton Donghua'
+        : page === 'saved' ? 'Tersimpan' : 'Pilih duniamu';
+    catalogTitle.firstChild.textContent = title;
+    document.querySelectorAll('.format-tab').forEach((tab) => {
+      const active = tab.dataset.format === state.format && !savedOnly;
+      tab.classList.toggle('is-active', active);
+      tab.setAttribute('aria-selected', String(active));
+    });
+    const scoreOption = elements.sort.querySelector('option[value="SCORE_DESC"]');
+    scoreOption.disabled = state.format === 'manhwa';
     document.querySelectorAll('.nav-link').forEach((navLink) => navLink.classList.toggle('is-active', navLink === link));
     if (savedOnly) {
       state.items = savedItems();

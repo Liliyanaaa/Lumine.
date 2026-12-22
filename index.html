@@ -28,6 +28,14 @@
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z"></path></svg>
         <span>Jelajahi</span>
       </a>
+      <a class="nav-link" href="#watch-anime" data-page="watch-anime">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3"></rect><path d="m10 9 5 3-5 3z"></path></svg>
+        <span>Anime</span>
+      </a>
+      <a class="nav-link" href="#watch-donghua" data-page="watch-donghua">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3"></rect><path d="m10 9 5 3-5 3z"></path></svg>
+        <span>Donghua</span>
+      </a>
       <a class="nav-link" href="#saved" data-page="saved">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4.5A1.5 1.5 0 0 1 7.5 3h9A1.5 1.5 0 0 1 18 4.5V21l-6-4-6 4z"></path></svg>
         <span>Tersimpan</span><span class="saved-count">0</span>
@@ -151,6 +159,10 @@
           </button>
           <iframe id="trailer-frame" title="Trailer cerita" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowfullscreen hidden></iframe>
           <p id="trailer-unavailable" class="trailer-unavailable" hidden>Trailer belum tersedia untuk judul ini.</p>
+        </section>
+        <section id="streaming-section" class="streaming-section" hidden aria-label="Platform resmi">
+          <p class="eyebrow">TAUTAN LAYANAN RESMI</p>
+          <div id="streaming-links" class="streaming-links"></div>
         </section>
         <p id="detail-description" class="detail-description"></p>
         <div id="detail-genres" class="detail-genres"></div>
