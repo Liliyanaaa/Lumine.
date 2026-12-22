@@ -12,8 +12,8 @@
     <link rel="preconnect" href="https://graphql.anilist.co">
     <link rel="preconnect" href="https://api.mangadex.org">
     <link rel="preconnect" href="https://s4.anilist.co">
-    <link rel="stylesheet" href="styles.css?v=20261222-07">
-    <script src="app.js?v=20261222-07" defer></script>
+    <link rel="stylesheet" href="styles.css?v=20261222-08">
+    <script src="app.js?v=20261222-08" defer></script>
   </head>
   <body>
     <header class="topbar">
@@ -143,7 +143,10 @@
           <p>Direktori layanan resmi. Judul dan ketersediaan<br>berbeda di setiap wilayah.</p>
         </div>
         <div class="recommendation-row">
-          <h3>Anime</h3>
+          <div class="recommendation-info">
+            <h3>Anime</h3>
+            <p>Layanan simulcast dan katalog anime berlisensi. Sebagian judul tersedia gratis, sementara pilihan dan subtitle bergantung wilayah.</p>
+          </div>
           <div class="recommendation-links">
             <a href="https://www.crunchyroll.com/" target="_blank" rel="noreferrer">Crunchyroll <span>↗</span></a>
             <a href="https://www.bilibili.tv/en/anime" target="_blank" rel="noreferrer">Bilibili <span>↗</span></a>
@@ -153,7 +156,10 @@
           </div>
         </div>
         <div class="recommendation-row">
-          <h3>Donghua</h3>
+          <div class="recommendation-info">
+            <h3>Donghua</h3>
+            <p>Temukan animasi Tiongkok di layanan resmi berikut. Periksa pilihan bahasa, subtitle, dan akses gratis atau berlangganan di wilayahmu.</p>
+          </div>
           <div class="recommendation-links">
             <a href="https://www.bilibili.tv/en/anime" target="_blank" rel="noreferrer">Bilibili <span>↗</span></a>
             <a href="https://wetv.vip/en" target="_blank" rel="noreferrer">WeTV <span>↗</span></a>
@@ -162,7 +168,10 @@
           </div>
         </div>
         <div class="recommendation-row">
-          <h3>Manhwa</h3>
+          <div class="recommendation-info">
+            <h3>Manhwa</h3>
+            <p>Platform komik resmi dengan pilihan judul dan model akses yang berbeda. Cek bahasa, episode gratis, serta opsi berlangganan.</p>
+          </div>
           <div class="recommendation-links">
             <a href="https://www.webtoons.com/id/" target="_blank" rel="noreferrer">WEBTOON <span>↗</span></a>
             <a href="https://tapas.io/" target="_blank" rel="noreferrer">Tapas <span>↗</span></a>
@@ -203,7 +212,12 @@
           <p class="eyebrow">TAUTAN LAYANAN RESMI</p>
           <div id="streaming-links" class="streaming-links"></div>
         </section>
-        <p id="detail-description" class="detail-description"></p>
+        <p id="detail-alternate-title" class="detail-alternate-title" hidden></p>
+        <dl id="detail-facts" class="detail-facts" aria-label="Informasi cerita"></dl>
+        <section class="detail-overview" aria-labelledby="detail-overview-title">
+          <h3 id="detail-overview-title">Tentang cerita</h3>
+          <p id="detail-description" class="detail-description"></p>
+        </section>
         <div id="detail-genres" class="detail-genres"></div>
         <div class="detail-actions">
           <button id="detail-save" class="text-button" type="button"></button>

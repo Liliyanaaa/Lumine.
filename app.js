@@ -79,16 +79,42 @@ function savedItems() {
 }
 
 function typeLabel(item) {
-  if (state.format === 'manhwa') return item.format || 'MANGA';
-  return item.format || (state.format === 'donghua' ? 'DONGHUA' : 'ANIME');
+  if (item.countryOfOrigin === 'KR' || item.format === 'MANHWA') return 'Manhwa';
+  if (item.countryOfOrigin === 'CN' || state.format === 'donghua') return 'Donghua';
+  const formats = {
+    TV: 'Serial TV',
+    TV_SHORT: 'Serial pendek',
+    MOVIE: 'Film',
+    SPECIAL: 'Spesial',
+    OVA: 'OVA',
+    ONA: 'ONA',
+    MUSIC: 'Video musik',
+    MANGA: 'Manga',
+    ONE_SHOT: 'Cerita pendek',
+  };
+  return formats[item.format] || item.format || 'Anime';
+}
+
+function statusLabel(status) {
+  const statuses = {
+    FINISHED: 'Tamat',
+    RELEASING: 'Sedang tayang',
+    NOT_YET_RELEASED: 'Belum dirilis',
+    CANCELLED: 'Dibatalkan',
+    HIATUS: 'Jeda',
+    COMPLETED: 'Tamat',
+    ONGOING: 'Sedang terbit',
+  };
+  return statuses[String(status || '').toUpperCase()] || status?.replaceAll('_', ' ') || '';
 }
 
 function itemMeta(item) {
   const parts = [];
   if (item.seasonYear || item.year) parts.push(item.seasonYear || item.year);
   if (item.episodes) parts.push(`${item.episodes} episode`);
-  if (item.chapters) parts.push(`${item.chapters} chapter`);
-  if (item.status) parts.push(item.status.replaceAll('_', ' ').toLowerCase());
+  if (item.chapters) parts.push(`${item.chapters} bab`);
+  if (item.latestChapter) parts.push(`bab terbaru ${item.latestChapter}`);
+  if (item.status) parts.push(statusLabel(item.status));
   return parts.join(' · ') || typeLabel(item);
 }
 
@@ -98,7 +124,7 @@ function graphqlQuery() {
       pageInfo { currentPage hasNextPage total }
       media(type: $type, countryOfOrigin: $country, search: $search, sort: $sort, isAdult: false) {
         id title { romaji english native } coverImage { large } bannerImage description
-        averageScore episodes chapters status seasonYear genres format siteUrl trailer { id site thumbnail }
+        averageScore popularity episodes chapters volumes status seasonYear season countryOfOrigin genres format siteUrl trailer { id site thumbnail }
         externalLinks { site url type }
       }
     }
@@ -157,9 +183,12 @@ async function fetchManhwa() {
         trailer: null,
         externalLinks: [],
         averageScore: null,
-        chapters: manga.attributes?.lastChapter ? Number(manga.attributes.lastChapter) : null,
+        chapters: null,
+        latestChapter: manga.attributes?.lastChapter || null,
+        volumes: manga.attributes?.lastVolume ? Number(manga.attributes.lastVolume) : null,
         status: manga.attributes?.status,
         seasonYear: manga.attributes?.year,
+        countryOfOrigin: 'KR',
         genres: (manga.attributes?.tags || []).map((tag) => tag.attributes?.name?.en).filter(Boolean),
         format: 'MANHWA',
         siteUrl: `https://mangadex.org/title/${manga.id}`,
@@ -249,11 +278,12 @@ function renderResults(result) {
   elements.results.innerHTML = filtered.map((item, index) => {
     const title = currentTitle(item);
     const subtitle = item.title?.native && item.title.native !== title ? item.title.native : item.genres?.slice(0, 3).join(' · ');
+    const rowDetails = [itemMeta(item), item.averageScore ? `Skor ${(item.averageScore / 10).toFixed(1)}/10` : ''].filter(Boolean).join(' · ');
     const score = item.averageScore ? `<span class="row-score"><strong>${(item.averageScore / 10).toFixed(1)}</strong> / 10</span>` : '<span class="row-score">—</span>';
     return `<article class="result-row">
       <span class="row-number">${String((state.page - 1) * PAGE_SIZE + index + 1).padStart(2, '0')}</span>
       <img class="row-cover" src="${escapeHtml(item.coverImage?.large || '')}" alt="" loading="lazy" onerror="this.style.visibility='hidden'">
-      <div class="row-main"><button class="row-title" type="button" data-open="${escapeHtml(item.id)}">${escapeHtml(title)}</button><span class="row-subtitle">${escapeHtml(subtitle || 'Cerita pilihan Lumine')}</span></div>
+      <div class="row-main"><button class="row-title" type="button" data-open="${escapeHtml(item.id)}">${escapeHtml(title)}</button><span class="row-subtitle">${escapeHtml(subtitle || 'Cerita pilihan Lumine')}</span><span class="row-facts">${escapeHtml(rowDetails)}</span></div>
       <span class="row-format">${escapeHtml(typeLabel(item))}</span>${score}
       <span class="row-actions"><button class="save-button ${isSaved(item) ? 'is-saved' : ''}" type="button" data-save="${escapeHtml(item.id)}" aria-label="${isSaved(item) ? 'Hapus dari tersimpan' : 'Simpan cerita'}" aria-pressed="${isSaved(item)}">${isSaved(item) ? '★' : '☆'}</button><button class="row-open" type="button" data-open="${escapeHtml(item.id)}" aria-label="Lihat ${escapeHtml(title)}">↗</button></span>
     </article>`;
@@ -283,9 +313,31 @@ function openDetails(item) {
   if (!item) return;
   state.activeItem = item;
   document.querySelector('#detail-title').textContent = currentTitle(item);
-  document.querySelector('#detail-kicker').textContent = `${typeLabel(item)} · ${item.status?.replaceAll('_', ' ') || 'INFORMASI CERITA'}`;
+  document.querySelector('#detail-kicker').textContent = `${typeLabel(item)} · ${statusLabel(item.status) || 'INFORMASI CERITA'}`;
   document.querySelector('#detail-meta').textContent = `${itemMeta(item)}${item.averageScore ? ` · Rating ${(item.averageScore / 10).toFixed(1)}/10` : ''}`;
   document.querySelector('#detail-description').textContent = plainText(item.description || 'Deskripsi untuk cerita ini belum tersedia.');
+  const alternateTitle = item.title?.native && item.title.native !== currentTitle(item) ? item.title.native : '';
+  const alternateTitleElement = document.querySelector('#detail-alternate-title');
+  alternateTitleElement.textContent = alternateTitle ? `Judul asli · ${alternateTitle}` : '';
+  alternateTitleElement.hidden = !alternateTitle;
+  const origins = { JP: 'Jepang', CN: 'Tiongkok', KR: 'Korea Selatan' };
+  const seasons = { WINTER: 'Musim dingin', SPRING: 'Musim semi', SUMMER: 'Musim panas', FALL: 'Musim gugur' };
+  const detailFacts = [
+    ['Format', typeLabel(item)],
+    ['Asal', origins[item.countryOfOrigin] || item.countryOfOrigin],
+    ['Tahun', item.seasonYear || item.year],
+    ['Musim', seasons[item.season] || item.season],
+    ['Status', statusLabel(item.status)],
+    ['Episode', item.episodes],
+    ['Bab', item.chapters],
+    ['Bab terbaru', item.latestChapter],
+    ['Volume', item.volumes],
+    ['Rating komunitas', item.averageScore ? `${(item.averageScore / 10).toFixed(1)} / 10` : ''],
+    ['Popularitas', item.popularity ? item.popularity.toLocaleString('id-ID') : ''],
+  ].filter(([, value]) => value !== null && value !== undefined && value !== '');
+  document.querySelector('#detail-facts').innerHTML = detailFacts.map(([label, value]) =>
+    `<div class="detail-fact"><dt>${escapeHtml(label)}</dt><dd>${escapeHtml(value)}</dd></div>`
+  ).join('');
   document.querySelector('#detail-genres').innerHTML = (item.genres || []).map((genre) => `<span>${escapeHtml(genre)}</span>`).join('');
   const image = item.bannerImage || item.coverImage?.large;
   document.querySelector('#detail-art').style.backgroundImage = image ? `url("${image}")` : '';

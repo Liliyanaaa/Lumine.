@@ -1,7 +1,7 @@
 # Lumine
 
 Katalog editorial untuk menemukan anime, manhwa, dan donghua. Antarmukanya
-responsif dengan navigasi mobile bergaya aplikasi, palet warna violet, dan
+responsif dengan navigasi mobile bergaya aplikasi, palet gelap netral, dan
 daftar editorial tanpa kartu. Teks memakai warna netral, dengan navbar dan
 tombol bergaya glassmorphism.
 
@@ -20,14 +20,17 @@ Kemudian kunjungi `http://localhost:8000`.
 - Jelajahi anime Jepang, donghua Tiongkok, dan manhwa Korea.
 - Buka katalog Anime/Donghua dari navbar dan temukan layanan resmi untuk nonton atau membaca.
 - Cari judul, filter genre, urutkan katalog, dan pindah halaman.
-- Simpan cerita ke daftar lokal browser dan lihat detail serta sumber aslinya.
+- Simpan cerita ke daftar lokal browser dan buka halaman detail berisi judul asli,
+  format, negara asal, tahun/musim, status, jumlah episode atau bab, rating,
+  popularitas, genre, trailer, dan sinopsis lengkap jika tersedia.
 - Putar trailer YouTube yang tersedia; untuk judul tanpa trailer, cari video terkait.
 - Lihat rekomendasi platform resmi untuk Anime, Donghua, dan Manhwa.
 - Pintasan `/` untuk fokus ke pencarian.
 
 Lumine tidak meng-host atau memutar episode. Rekomendasi platform mengarah ke
 layanan resmi; ketersediaan judul bergantung pada wilayah. Katalog Manhwa
-mencoba MangaDex dan memakai AniList sebagai fallback.
+mencoba MangaDex dan memakai AniList sebagai fallback. Informasi yang tidak
+tersedia dari API tidak ditampilkan sebagai nilai rekaan.
 
 ## Sumber API
 
