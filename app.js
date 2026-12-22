@@ -12,6 +12,7 @@ const state = {
   items: [],
   saved: readSaved(),
   activeItem: null,
+  featuredItem: null,
   requestId: 0,
   total: 0,
   hasNext: false,
@@ -114,12 +115,6 @@ async function fetchAnilist() {
     headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
     body: JSON.stringify({ query: graphqlQuery(), variables }),
   });
-  const scoreOption = elements.sort.querySelector('option[value="SCORE_DESC"]');
-  scoreOption.disabled = format === 'manhwa';
-  if (format === 'manhwa' && state.sort === 'SCORE_DESC') {
-    state.sort = 'TRENDING_DESC';
-    elements.sort.value = state.sort;
-  }
   if (!response.ok) throw new Error(`AniList returned ${response.status}`);
   const payload = await response.json();
   if (payload.errors?.length) throw new Error(payload.errors[0].message || 'AniList request failed');
@@ -246,6 +241,7 @@ function renderResults(result) {
 }
 
 function updateFeature(item) {
+  state.featuredItem = item;
   const title = currentTitle(item);
   const image = item.bannerImage || item.coverImage?.large;
   elements.featureTitle.textContent = title;
@@ -305,6 +301,12 @@ function selectFormat(format) {
     tab.classList.toggle('is-active', active);
     tab.setAttribute('aria-selected', String(active));
   });
+  const scoreOption = elements.sort.querySelector('option[value="SCORE_DESC"]');
+  scoreOption.disabled = format === 'manhwa';
+  if (format === 'manhwa' && state.sort === 'SCORE_DESC') {
+    state.sort = 'TRENDING_DESC';
+    elements.sort.value = state.sort;
+  }
   document.querySelectorAll('.nav-link').forEach((link) => link.classList.toggle('is-active', link.dataset.page === 'discover'));
   loadResults();
 }
@@ -375,7 +377,7 @@ elements.next.addEventListener('click', () => {
   loadResults();
 });
 document.querySelector('#retry-button').addEventListener('click', loadResults);
-elements.featureOpen.addEventListener('click', () => openDetails(findItem(elements.featureOpen.dataset.itemId)));
+elements.featureOpen.addEventListener('click', () => openDetails(state.featuredItem));
 document.querySelector('.search-shortcut').addEventListener('click', () => elements.search.focus());
 document.querySelector('.dialog-close').addEventListener('click', () => elements.dialog.close());
 document.querySelector('#detail-save').addEventListener('click', () => toggleSaved(state.activeItem));
