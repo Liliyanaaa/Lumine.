@@ -1,14 +1,9 @@
 const ANILIST_URL = 'https://graphql.anilist.co';
 const MANGADEX_URL = 'https://api.mangadex.org';
-const OTAKUDESU_URLS = [
-  'https://otakudesu-anime-api.vercel.app',
-  'https://nya-otakudesu.vercel.app',
-];
 const PAGE_SIZE = 20;
 
 const state = {
   format: 'anime',
-  animeStatus: 'ongoing',
   navigationPage: 'discover',
   page: 1,
   search: '',
@@ -22,7 +17,6 @@ const state = {
   requestId: 0,
   total: 0,
   hasNext: false,
-  detailRequestId: 0,
 };
 
 const elements = {
@@ -35,9 +29,6 @@ const elements = {
   clearSearch: document.querySelector('#clear-search'),
   genres: document.querySelector('#genre-filters'),
   sort: document.querySelector('#sort-select'),
-  sortControl: document.querySelector('#sort-select').closest('.sort-control'),
-  animeStatus: document.querySelector('#anime-status'),
-  animeStatusControl: document.querySelector('#anime-status-control'),
   previous: document.querySelector('#prev-page'),
   next: document.querySelector('#next-page'),
   pageLabel: document.querySelector('#page-label'),
@@ -52,7 +43,9 @@ const elements = {
 function readSaved() {
   try {
     const stored = JSON.parse(localStorage.getItem('lumine-saved') || '[]');
-    return Array.isArray(stored) ? stored : [];
+    return Array.isArray(stored)
+      ? stored.filter((item) => item?.source !== 'otakudesu' && !String(item?.id || '').startsWith('otakudesu:'))
+      : [];
   } catch {
     return [];
   }
@@ -112,70 +105,6 @@ function graphqlQuery() {
   }`;
 }
 
-function animeFromOtakudesu(entry, status) {
-  const endpoint = String(entry.endpoint || '');
-  const title = entry.title?.trim() || 'Tanpa judul';
-  const genres = Array.isArray(entry.genres)
-    ? entry.genres.map((genre) => typeof genre === 'string' ? genre.trim() : '').filter(Boolean)
-    : [];
-  const episodes = Number.parseInt(entry.total_episode || entry.episode, 10);
-  return {
-    id: `otakudesu:${endpoint}`,
-    endpoint,
-    source: 'otakudesu',
-    title: { english: title },
-    coverImage: { large: entry.thumb || '' },
-    bannerImage: entry.thumb || '',
-    description: entry.sinopsis || '',
-    averageScore: null,
-    episodes: Number.isFinite(episodes) ? episodes : null,
-    status: status === 'ongoing' ? 'RELEASING' : 'FINISHED',
-    seasonYear: null,
-    genres,
-    format: 'ANIME',
-    siteUrl: '',
-    externalLinks: [],
-    trailer: null,
-    updatedOn: entry.updated_on || '',
-    updatedDay: entry.updated_day || '',
-    rating: entry.rating || entry.score || '',
-  };
-}
-
-async function fetchOtakudesu() {
-  const path = state.search
-    ? `/api/v1/search/${encodeURIComponent(state.search)}`
-    : `/api/v1/${state.animeStatus}/${state.page}`;
-  const payload = await fetchOtakudesuApi(path);
-  const entries = state.search ? payload.search : payload[state.animeStatus];
-  if (!Array.isArray(entries)) throw new Error('Otakudesu API returned an unexpected catalog response');
-  const items = entries.map((entry) => {
-    const status = state.search
-      ? String(entry.status || '').toLowerCase().includes('ongoing') ? 'ongoing' : 'completed'
-      : state.animeStatus;
-    return animeFromOtakudesu(entry, status);
-  });
-  return { items, hasNext: !state.search && items.length > 0, total: items.length };
-}
-
-async function fetchOtakudesuApi(path) {
-  let lastError;
-  for (const baseUrl of OTAKUDESU_URLS) {
-    try {
-      const response = await fetch(`${baseUrl}${path}`, {
-        headers: { Accept: 'application/json' },
-      });
-      if (!response.ok) throw new Error(`Otakudesu API returned ${response.status}`);
-      const payload = await response.json();
-      if (payload.status === false) throw new Error(payload.message || 'Otakudesu API request failed');
-      return payload;
-    } catch (error) {
-      lastError = error;
-    }
-  }
-  throw new Error('Semua host katalog anime sedang tidak tersedia.', { cause: lastError });
-}
-
 async function fetchAnilist() {
   const variables = {
     page: state.page,
@@ -198,42 +127,53 @@ async function fetchAnilist() {
 }
 
 async function fetchManhwa() {
-  const params = new URLSearchParams({
-    limit: String(PAGE_SIZE),
-    offset: String((state.page - 1) * PAGE_SIZE),
-    'originalLanguage[]': 'ko',
-    'contentRating[]': 'safe',
-    'includes[]': 'cover_art',
-  });
-  if (state.sort === 'START_DATE_DESC') params.set('order[latestUploadedChapter]', 'desc');
-  else params.set('order[followedCount]', 'desc');
-  if (state.search) params.set('title', state.search);
-  const response = await fetch(`${MANGADEX_URL}/manga?${params}`);
-  if (!response.ok) throw new Error(`MangaDex returned ${response.status}`);
-  const payload = await response.json();
-  const items = payload.data.map((manga) => {
-    const cover = manga.relationships.find((relation) => relation.type === 'cover_art');
-    const title = manga.attributes.title.en || Object.values(manga.attributes.title)[0] || 'Tanpa judul';
-    const coverUrl = cover?.attributes?.fileName
-      ? `https://uploads.mangadex.org/covers/${manga.id}/${cover.attributes.fileName}.256.jpg`
-      : '';
-    return {
-      id: manga.id,
-      title: { english: title, romaji: title },
-      coverImage: { large: coverUrl },
-      description: manga.attributes.description.en || Object.values(manga.attributes.description)[0] || '',
-      trailer: null,
-      externalLinks: [],
-      averageScore: null,
-      chapters: manga.attributes.lastChapter ? Number(manga.attributes.lastChapter) : null,
-      status: manga.attributes.status,
-      seasonYear: manga.attributes.year,
-      genres: manga.attributes.tags.map((tag) => tag.attributes.name.en).filter(Boolean),
-      format: 'MANHWA',
-      siteUrl: `https://mangadex.org/title/${manga.id}`,
-    };
-  });
-  return { items, hasNext: (state.page * PAGE_SIZE) < payload.total, total: payload.total };
+  try {
+    if (state.sort === 'SCORE_DESC') return fetchAnilist();
+    const params = new URLSearchParams({
+      limit: String(PAGE_SIZE),
+      offset: String((state.page - 1) * PAGE_SIZE),
+      'originalLanguage[]': 'ko',
+      'contentRating[]': 'safe',
+      'includes[]': 'cover_art',
+    });
+    const order = state.sort === 'START_DATE_DESC' ? 'latestUploadedChapter' : 'followedCount';
+    params.set(`order[${order}]`, 'desc');
+    if (state.search) params.set('title', state.search);
+    const response = await fetch(`${MANGADEX_URL}/manga?${params}`);
+    if (!response.ok) throw new Error(`MangaDex returned ${response.status}`);
+    const payload = await response.json();
+    const items = (Array.isArray(payload.data) ? payload.data : []).map((manga) => {
+      const cover = manga.relationships?.find((relation) => relation.type === 'cover_art');
+      const titles = manga.attributes?.title || {};
+      const title = titles.en || Object.values(titles)[0] || 'Tanpa judul';
+      const coverUrl = cover?.attributes?.fileName
+        ? `https://uploads.mangadex.org/covers/${manga.id}/${cover.attributes.fileName}.256.jpg`
+        : '';
+      return {
+        id: manga.id,
+        title: { english: title, romaji: title },
+        coverImage: { large: coverUrl },
+        description: manga.attributes?.description?.en || '',
+        trailer: null,
+        externalLinks: [],
+        averageScore: null,
+        chapters: manga.attributes?.lastChapter ? Number(manga.attributes.lastChapter) : null,
+        status: manga.attributes?.status,
+        seasonYear: manga.attributes?.year,
+        genres: (manga.attributes?.tags || []).map((tag) => tag.attributes?.name?.en).filter(Boolean),
+        format: 'MANHWA',
+        siteUrl: `https://mangadex.org/title/${manga.id}`,
+      };
+    });
+    if (items.length) {
+      const total = Number.isFinite(payload.total) ? payload.total : items.length;
+      return { items, hasNext: (state.page * PAGE_SIZE) < total, total };
+    }
+    console.warn('MangaDex returned no titles; falling back to AniList.');
+  } catch (error) {
+    console.warn('MangaDex is unavailable; falling back to AniList:', error);
+  }
+  return fetchAnilist();
 }
 
 function normalizeAniList(item) {
@@ -241,6 +181,7 @@ function normalizeAniList(item) {
     ...item,
     coverImage: item.coverImage || {},
     genres: item.genres || [],
+    format: state.format === 'manhwa' ? 'MANHWA' : item.format,
   };
 }
 
@@ -251,10 +192,7 @@ async function loadResults() {
   elements.empty.hidden = true;
   elements.results.hidden = false;
   try {
-    const usesOtakudesu = state.format === 'anime';
-    const result = usesOtakudesu
-      ? await fetchOtakudesu()
-      : state.format === 'manhwa' ? await fetchManhwa() : await fetchAnilist();
+    const result = state.format === 'manhwa' ? await fetchManhwa() : await fetchAnilist();
     if (requestId !== state.requestId) return;
     state.items = result.items;
     state.total = result.total;
@@ -264,8 +202,6 @@ async function loadResults() {
       const cached = state.saved.filter((item) => !fetchedIds.has(item.id));
       state.items = [...result.items, ...cached];
     }
-    elements.animeStatusControl.hidden = !usesOtakudesu || Boolean(state.search) || state.navigationPage === 'watch-donghua';
-    elements.sortControl.hidden = usesOtakudesu;
     renderGenres();
     renderResults(result);
     if (!state.savedOnly && state.page === 1 && !state.search && result.items[0]) {
@@ -278,8 +214,6 @@ async function loadResults() {
     elements.results.hidden = true;
     elements.error.hidden = false;
     elements.resultsCount.textContent = '';
-    elements.animeStatusControl.hidden = true;
-    elements.sortControl.hidden = false;
     console.error('Unable to load catalog:', error);
   }
 }
@@ -306,9 +240,7 @@ function renderResults(result) {
   const pageLabels = { 'watch-anime': 'PILIHAN ANIME', 'watch-donghua': 'PILIHAN DONGHUA' };
   elements.resultsLabel.textContent = state.savedOnly ? 'CERITA TERSIMPAN'
     : state.search ? 'HASIL PENCARIAN' : pageLabels[state.navigationPage] || 'CERITA PILIHAN';
-  elements.resultsCount.textContent = state.savedOnly ? `${filtered.length} TERSIMPAN`
-    : state.format === 'anime' ? `${result.total} JUDUL DI HALAMAN INI`
-      : `${result.total.toLocaleString('id-ID')} JUDUL`;
+  elements.resultsCount.textContent = state.savedOnly ? `${filtered.length} TERSIMPAN` : `${result.total.toLocaleString('id-ID')} JUDUL`;
   elements.pageLabel.textContent = `HALAMAN ${String(state.page).padStart(2, '0')}`;
   elements.previous.disabled = state.page <= 1;
   elements.next.disabled = state.savedOnly || !result.hasNext;
@@ -316,15 +248,13 @@ function renderResults(result) {
   elements.results.hidden = filtered.length === 0;
   elements.results.innerHTML = filtered.map((item, index) => {
     const title = currentTitle(item);
-    const subtitle = item.updatedDay || item.updatedOn
-      ? [item.updatedDay, item.updatedOn].filter(Boolean).join(' · ')
-      : item.title?.native && item.title.native !== title ? item.title.native : item.genres?.slice(0, 3).join(' · ');
+    const subtitle = item.title?.native && item.title.native !== title ? item.title.native : item.genres?.slice(0, 3).join(' · ');
     const score = item.averageScore ? `<span class="row-score"><strong>${(item.averageScore / 10).toFixed(1)}</strong> / 10</span>` : '<span class="row-score">—</span>';
     return `<article class="result-row">
       <span class="row-number">${String((state.page - 1) * PAGE_SIZE + index + 1).padStart(2, '0')}</span>
       <img class="row-cover" src="${escapeHtml(item.coverImage?.large || '')}" alt="" loading="lazy" onerror="this.style.visibility='hidden'">
       <div class="row-main"><button class="row-title" type="button" data-open="${escapeHtml(item.id)}">${escapeHtml(title)}</button><span class="row-subtitle">${escapeHtml(subtitle || 'Cerita pilihan Lumine')}</span></div>
-      <span class="row-format">${escapeHtml(item.updatedDay || typeLabel(item))}</span>${score}
+      <span class="row-format">${escapeHtml(typeLabel(item))}</span>${score}
       <span class="row-actions"><button class="save-button ${isSaved(item) ? 'is-saved' : ''}" type="button" data-save="${escapeHtml(item.id)}" aria-label="${isSaved(item) ? 'Hapus dari tersimpan' : 'Simpan cerita'}" aria-pressed="${isSaved(item)}">${isSaved(item) ? '★' : '☆'}</button><button class="row-open" type="button" data-open="${escapeHtml(item.id)}" aria-label="Lihat ${escapeHtml(title)}">↗</button></span>
     </article>`;
   }).join('');
@@ -349,10 +279,9 @@ function findItem(id) {
     || state.saved.find((item) => String(item.id) === String(id));
 }
 
-async function openDetails(item) {
+function openDetails(item) {
   if (!item) return;
   state.activeItem = item;
-  const detailRequestId = ++state.detailRequestId;
   document.querySelector('#detail-title').textContent = currentTitle(item);
   document.querySelector('#detail-kicker').textContent = `${typeLabel(item)} · ${item.status?.replaceAll('_', ' ') || 'INFORMASI CERITA'}`;
   document.querySelector('#detail-meta').textContent = `${itemMeta(item)}${item.averageScore ? ` · Rating ${(item.averageScore / 10).toFixed(1)}/10` : ''}`;
@@ -396,44 +325,8 @@ async function openDetails(item) {
   document.querySelector('#streaming-links').innerHTML = streamingLinks.map((link) =>
     `<a class="stream-link" href="${escapeHtml(link.url)}" target="_blank" rel="noreferrer">${escapeHtml(link.site)}</a>`
   ).join('');
-  const episodesSection = document.querySelector('#anime-episodes-section');
-  const episodesElement = document.querySelector('#anime-episodes');
-  const metadataSection = document.querySelector('#anime-metadata-section');
-  const metadataElement = document.querySelector('#anime-metadata');
-  episodesSection.hidden = item.source !== 'otakudesu';
-  metadataSection.hidden = item.source !== 'otakudesu';
-  episodesElement.innerHTML = item.source === 'otakudesu'
-    ? '<p class="episode-loading">Memuat judul episode...</p>'
-    : '';
-  metadataElement.innerHTML = item.source === 'otakudesu'
-    ? '<p class="episode-loading">Memuat informasi anime...</p>'
-    : '';
   updateSaveButton();
   elements.dialog.showModal();
-  if (item.source === 'otakudesu') {
-    try {
-      const payload = await fetchOtakudesuApi(`/api/v1/detail/${encodeURIComponent(item.endpoint)}`);
-      if (detailRequestId !== state.detailRequestId || state.activeItem?.id !== item.id) return;
-      const detail = payload.anime_detail || {};
-      const synopsis = Array.isArray(detail.sinopsis) ? detail.sinopsis.join('\n\n') : '';
-      if (synopsis) document.querySelector('#detail-description').textContent = plainText(synopsis);
-      if (detail.thumb) document.querySelector('#detail-art').style.backgroundImage = `url("${detail.thumb}")`;
-      const metadata = Array.isArray(detail.detail) ? detail.detail : [];
-      metadataElement.innerHTML = metadata.map((value) => {
-        const [label, ...rest] = String(value).split(':');
-        return `<div class="anime-info-row"><span>${escapeHtml(rest.length ? label.trim() : 'Info')}</span><span>${escapeHtml(rest.length ? rest.join(':').trim() : value)}</span></div>`;
-      }).join('');
-      const episodeList = Array.isArray(payload.episode_list) ? payload.episode_list : [];
-      episodesElement.innerHTML = episodeList.length
-        ? episodeList.map((episode, index) => `<div class="episode-row"><span>${String(index + 1).padStart(2, '0')}</span><span>${escapeHtml(episode.episode_title || 'Judul episode tidak tersedia')}</span><time>${escapeHtml(episode.episode_date || '')}</time></div>`).join('')
-        : '<p class="episode-loading">Daftar judul episode tidak tersedia.</p>';
-    } catch (error) {
-      if (detailRequestId !== state.detailRequestId) return;
-      episodesElement.textContent = 'Daftar episode sedang tidak tersedia.';
-      metadataElement.textContent = 'Informasi anime sedang tidak tersedia.';
-      console.error('Unable to load anime metadata:', error);
-    }
-  }
 }
 
 function updateSaveButton() {
@@ -466,8 +359,6 @@ function selectFormat(format) {
   });
   const scoreOption = elements.sort.querySelector('option[value="SCORE_DESC"]');
   scoreOption.disabled = format === 'manhwa';
-  elements.animeStatusControl.hidden = format !== 'anime' || Boolean(state.search);
-  elements.sortControl.hidden = format === 'anime';
   document.querySelector('#catalog-title').firstChild.textContent = 'Pilih duniamu';
   if (format === 'manhwa' && state.sort === 'SCORE_DESC') {
     state.sort = 'TRENDING_DESC';
@@ -507,13 +398,6 @@ elements.sort.addEventListener('change', () => {
   loadResults();
 });
 
-elements.animeStatus.addEventListener('change', () => {
-  state.animeStatus = elements.animeStatus.value;
-  state.page = 1;
-  state.genre = 'all';
-  loadResults();
-});
-
 document.querySelectorAll('.format-tab').forEach((tab) => {
   tab.addEventListener('click', () => selectFormat(tab.dataset.format));
 });
@@ -542,11 +426,8 @@ document.querySelectorAll('.nav-link').forEach((link) => {
     });
     const scoreOption = elements.sort.querySelector('option[value="SCORE_DESC"]');
     scoreOption.disabled = state.format === 'manhwa';
-    if (state.format === 'anime' && !state.search) elements.animeStatus.value = state.animeStatus;
     document.querySelectorAll('.nav-link').forEach((navLink) => navLink.classList.toggle('is-active', navLink === link));
     if (savedOnly) {
-      elements.animeStatusControl.hidden = true;
-      elements.sortControl.hidden = false;
       state.items = savedItems();
       renderGenres();
       renderResults({ total: state.saved.length, hasNext: false });

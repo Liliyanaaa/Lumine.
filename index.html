@@ -12,8 +12,8 @@
     <link rel="preconnect" href="https://graphql.anilist.co">
     <link rel="preconnect" href="https://api.mangadex.org">
     <link rel="preconnect" href="https://s4.anilist.co">
-    <link rel="stylesheet" href="styles.css?v=20261222-05">
-    <script src="app.js?v=20261222-05" defer></script>
+    <link rel="stylesheet" href="styles.css?v=20261222-07">
+    <script src="app.js?v=20261222-07" defer></script>
   </head>
   <body>
     <header class="topbar">
@@ -79,6 +79,7 @@
             <h2 id="catalog-title">Pilih duniamu<span>.</span></h2>
           </div>
           <p class="catalog-description">Kisah dari berbagai penjuru Asia,<br>dikurasi untuk kamu temukan.</p>
+          <a class="platform-link" href="#watch-recommendations">Tempat nonton & baca <span aria-hidden="true">↓</span></a>
         </div>
 
         <div class="catalog-controls">
@@ -108,13 +109,6 @@
               <option value="START_DATE_DESC">Terbaru</option>
             </select>
           </label>
-          <label id="anime-status-control" class="sort-control" hidden>
-            <span>STATUS</span>
-            <select id="anime-status" aria-label="Status anime">
-              <option value="ongoing">Sedang tayang</option>
-              <option value="completed">Selesai</option>
-            </select>
-          </label>
         </div>
 
         <div class="results-summary">
@@ -136,6 +130,44 @@
           <div>
             <button id="prev-page" class="page-button" type="button" aria-label="Halaman sebelumnya" disabled>←</button>
             <button id="next-page" class="page-button" type="button" aria-label="Halaman berikutnya">→</button>
+          </div>
+        </div>
+      </section>
+
+      <section id="watch-recommendations" class="recommendations" aria-labelledby="recommendations-title">
+        <div class="recommendations-heading">
+          <div>
+            <p class="eyebrow">PANDUAN PLATFORM</p>
+            <h2 id="recommendations-title">Mau lanjut di mana<span>?</span></h2>
+          </div>
+          <p>Direktori layanan resmi. Judul dan ketersediaan<br>berbeda di setiap wilayah.</p>
+        </div>
+        <div class="recommendation-row">
+          <h3>Anime</h3>
+          <div class="recommendation-links">
+            <a href="https://www.crunchyroll.com/" target="_blank" rel="noreferrer">Crunchyroll <span>↗</span></a>
+            <a href="https://www.bilibili.tv/en/anime" target="_blank" rel="noreferrer">Bilibili <span>↗</span></a>
+            <a href="https://www.youtube.com/@MuseAsia" target="_blank" rel="noreferrer">Muse Asia <span>↗</span></a>
+            <a href="https://www.youtube.com/@AniOneAsia" target="_blank" rel="noreferrer">Ani-One Asia <span>↗</span></a>
+            <a href="https://www.netflix.com/" target="_blank" rel="noreferrer">Netflix <span>↗</span></a>
+          </div>
+        </div>
+        <div class="recommendation-row">
+          <h3>Donghua</h3>
+          <div class="recommendation-links">
+            <a href="https://www.bilibili.tv/en/anime" target="_blank" rel="noreferrer">Bilibili <span>↗</span></a>
+            <a href="https://wetv.vip/en" target="_blank" rel="noreferrer">WeTV <span>↗</span></a>
+            <a href="https://www.iq.com/" target="_blank" rel="noreferrer">iQIYI <span>↗</span></a>
+            <a href="https://www.netflix.com/" target="_blank" rel="noreferrer">Netflix <span>↗</span></a>
+          </div>
+        </div>
+        <div class="recommendation-row">
+          <h3>Manhwa</h3>
+          <div class="recommendation-links">
+            <a href="https://www.webtoons.com/id/" target="_blank" rel="noreferrer">WEBTOON <span>↗</span></a>
+            <a href="https://tapas.io/" target="_blank" rel="noreferrer">Tapas <span>↗</span></a>
+            <a href="https://www.tappytoon.com/en/" target="_blank" rel="noreferrer">Tappytoon <span>↗</span></a>
+            <a href="https://manta.net/en" target="_blank" rel="noreferrer">Manta <span>↗</span></a>
           </div>
         </div>
       </section>
@@ -170,14 +202,6 @@
         <section id="streaming-section" class="streaming-section" hidden aria-label="Platform resmi">
           <p class="eyebrow">TAUTAN LAYANAN RESMI</p>
           <div id="streaming-links" class="streaming-links"></div>
-        </section>
-        <section id="anime-episodes-section" class="anime-episodes-section" hidden aria-label="Daftar episode">
-          <p class="eyebrow">DAFTAR EPISODE</p>
-          <div id="anime-episodes" class="anime-episodes"></div>
-        </section>
-        <section id="anime-metadata-section" class="anime-metadata-section" hidden aria-label="Informasi anime">
-          <p class="eyebrow">INFORMASI ANIME</p>
-          <div id="anime-metadata" class="anime-metadata"></div>
         </section>
         <p id="detail-description" class="detail-description"></p>
         <div id="detail-genres" class="detail-genres"></div>
